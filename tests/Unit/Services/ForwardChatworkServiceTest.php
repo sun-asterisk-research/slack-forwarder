@@ -95,7 +95,7 @@ class ForwardChatworkServiceTest extends TestCase
         $result = $forwardChatworkService->generateMessage($content, $params);
 
         $this->assertEquals('', $result);
-        $this->assertDatabaseHas('payload_histories', ['log' => 'Not found $params.not_exist ']);
+        $this->assertDatabaseHas('payload_histories', ['log' => 'Not found $params.not_exist']);
     }
 
     /**
@@ -191,7 +191,7 @@ class ForwardChatworkServiceTest extends TestCase
         $result = $forwardChatworkService->generateMessage($content, $params);
 
         $this->assertEquals('', $result);
-        $this->assertDatabaseHas('payload_histories', ['log' => 'Not found $params.not_exist ']);
+        $this->assertDatabaseHas('payload_histories', ['log' => 'Not found $params.not_exist']);
     }
 
     /**
@@ -287,7 +287,7 @@ class ForwardChatworkServiceTest extends TestCase
         $result = $forwardChatworkService->generateMessage($content, $params);
 
         $this->assertEquals('', $result);
-        $this->assertDatabaseHas('payload_histories', ['log' => 'Not found $params.not_exist ']);
+        $this->assertDatabaseHas('payload_histories', ['log' => 'Not found $params.not_exist']);
     }
 
     /**
