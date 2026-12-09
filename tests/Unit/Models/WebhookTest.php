@@ -120,6 +120,22 @@ class WebhookTest extends TestCase
         $this->assertEquals(1, $result->count());
     }
 
+    public function testScopeSearchStatusFilter()
+    {
+        $perPage = config('paginate.perPage');
+        factory(Webhook::class)->create(['name' => 'Alpha Hook', 'status' => WebhookStatus::ENABLED]);
+        factory(Webhook::class)->create(['name' => 'alpha hook', 'status' => WebhookStatus::DISABLED]);
+
+        $search = function ($status) use ($perPage) {
+            return Webhook::search(['user' => null, 'name' => 'ALPHA', 'status' => $status], $perPage)->total();
+        };
+
+        $this->assertEquals(2, $search(''));
+        $this->assertEquals(2, $search(null));
+        $this->assertEquals(1, $search((string) WebhookStatus::DISABLED));
+        $this->assertEquals(0, $search('not-a-status'));
+    }
+
     public function testUsingSoftDeleted()
     {
         $webhook = new Webhook();

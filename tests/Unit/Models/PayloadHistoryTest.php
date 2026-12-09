@@ -156,4 +156,17 @@ class PayloadHistoryTest extends TestCase
         $this->assertEquals(1, $result['02-12-2019']);
         $this->assertEquals(1, $result['03-12-2019']);
     }
+
+    public function test_scopeDataChart_orders_days_across_months()
+    {
+        factory(PayloadHistory::class)->create(['created_at' => '2019-11-30 10:00:00', 'status' => PayloadHistoryStatus::SUCCESS]);
+        factory(PayloadHistory::class)->create(['created_at' => '2019-12-01 10:00:00', 'status' => PayloadHistoryStatus::SUCCESS]);
+        factory(PayloadHistory::class)->create(['created_at' => '2019-12-01 11:00:00', 'status' => PayloadHistoryStatus::SUCCESS]);
+        factory(PayloadHistory::class)->create(['created_at' => '2020-01-02 10:00:00', 'status' => PayloadHistoryStatus::SUCCESS]);
+
+        $result = PayloadHistory::dataChart(['fromDate' => '2019-11-01', 'toDate' => '2020-01-31'], PayloadHistoryStatus::SUCCESS);
+
+        $this->assertSame(['30-11-2019', '01-12-2019', '02-01-2020'], $result->keys()->all());
+        $this->assertEquals([1, 2, 1], $result->values()->all());
+    }
 }

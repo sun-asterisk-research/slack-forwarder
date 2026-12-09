@@ -5,10 +5,12 @@ namespace App\Models;
 use App\Enums\WebhookStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Concerns\SearchesCaseInsensitively;
 
 class Webhook extends Model
 {
     use SoftDeletes;
+    use SearchesCaseInsensitively;
 
     protected $fillable = [
         'user_id',
@@ -60,14 +62,14 @@ class Webhook extends Model
     {
         if ($searchParams['user']) {
             return $query
-                ->where('name', 'LIKE', '%' . $searchParams['name'] . '%')
-                ->where('status', 'LIKE', '%' . $searchParams['status'] . '%')
+                ->matching('name', $searchParams['name'])
+                ->statusIfGiven($searchParams['status'])
                 ->where('webhooks.user_id', $searchParams['user'])
                 ->paginate($perPage);
         } else {
             return $query
-                ->where('name', 'LIKE', '%' . $searchParams['name'] . '%')
-                ->where('status', 'LIKE', '%' . $searchParams['status'] . '%')
+                ->matching('name', $searchParams['name'])
+                ->statusIfGiven($searchParams['status'])
                 ->paginate($perPage);
         }
     }

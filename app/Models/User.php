@@ -6,11 +6,13 @@ use Illuminate\Notifications\Notifiable;
 use App\Notifications\MailResetPasswordNotification;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Concerns\SearchesCaseInsensitively;
 
 class User extends Authenticatable
 {
     use Notifiable;
     use SoftDeletes;
+    use SearchesCaseInsensitively;
 
     /**
      * The attributes that are mass assignable.
@@ -57,8 +59,8 @@ class User extends Authenticatable
     public function scopeSearch($query, $searchParams, $perPage)
     {
         return $query
-            ->where('name', 'LIKE', '%' . $searchParams['name'] . '%')
-            ->where('email', 'LIKE', '%' . $searchParams['email'] . '%')
+            ->matching('name', $searchParams['name'])
+            ->matching('email', $searchParams['email'])
             ->paginate($perPage);
     }
 

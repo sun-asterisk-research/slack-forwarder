@@ -4,10 +4,12 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Concerns\SearchesCaseInsensitively;
 
 class Template extends Model
 {
     use SoftDeletes;
+    use SearchesCaseInsensitively;
 
     const TYPE_TEXT = 'text';
     const TYPE_BLOCKS = 'blocks';
@@ -30,8 +32,8 @@ class Template extends Model
     public function scopeSearch($query, $searchParams, $perPage)
     {
         return $query
-            ->where('name', 'LIKE', '%' . $searchParams['name'] . '%')
-            ->where('status', 'LIKE', '%' . $searchParams['status'] . '%')
+            ->matching('name', $searchParams['name'])
+            ->statusIfGiven($searchParams['status'])
             ->paginate($perPage);
     }
 

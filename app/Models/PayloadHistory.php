@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Support\Facades\DB;
+use App\Models\Concerns\CountsByDay;
 use App\Enums\PayloadHistoryStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\SoftDeletes;
 class PayloadHistory extends Model
 {
     use SoftDeletes;
+    use CountsByDay;
 
     protected $fillable = [
         'webhook_id',
@@ -76,12 +78,9 @@ class PayloadHistory extends Model
         $to = date('Y-m-d 23:59:59', strtotime($statisticParams['toDate']));
 
         return $query
-            ->select(DB::raw('DATE_FORMAT(created_at, "%d-%m-%Y") as date'), DB::raw('count(*) as quantity'))
             ->where('status', $status)
             ->whereBetween('created_at', [$from, $to])
-            ->groupBy('date')
-            ->orderBy('date', 'ASC')
-            ->pluck('quantity', 'date');
+            ->countByDay('created_at');
     }
 
     public function scopeDataChartByUser($query, $statisticParams, $status, $userID)
@@ -90,16 +89,10 @@ class PayloadHistory extends Model
         $to = date('Y-m-d 23:59:59', strtotime($statisticParams['toDate']));
 
         return $query
-            ->select(
-                DB::raw('DATE_FORMAT(payload_histories.created_at, "%d-%m-%Y") as date'),
-                DB::raw('count(*) as quantity')
-            )
             ->join('webhooks', 'payload_histories.webhook_id', '=', 'webhooks.id')
             ->where('webhooks.user_id', $userID)
             ->where('payload_histories.status', $status)
             ->whereBetween('payload_histories.created_at', [$from, $to])
-            ->groupBy('date')
-            ->orderBy('date', 'ASC')
-            ->pluck('quantity', 'date');
+            ->countByDay('payload_histories.created_at');
     }
 }

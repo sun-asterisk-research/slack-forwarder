@@ -81,4 +81,14 @@ class UserTest extends TestCase
 
         $this->assertContains('deleted_at', $user->getDates());
     }
+
+    public function test_search_ignores_case()
+    {
+        $user = factory(User::class)->create(['name' => 'Nguyen Van An', 'email' => 'An.Nguyen@Example.com']);
+        factory(User::class)->create(['name' => 'Someone Else', 'email' => 'other@example.com']);
+
+        $result = User::search(['name' => 'nguyen van', 'email' => 'an.nguyen@example'], 10);
+
+        $this->assertEquals([$user->id], $result->pluck('id')->all());
+    }
 }
