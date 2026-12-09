@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [slack]
+    branches: [main, slack]
   pull_request:
 
 permissions:
@@ -87,8 +87,11 @@ jobs:
     name: Build and push images
     # Waits for every database in the test matrix.
     needs: test
-    # Publishes images: only for pushes to slack in this repository, never for pull requests or forks.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/slack' && github.repository == 'sun-asterisk-research/chatwork-forwarder'
+    # Publishes images: only for pushes to main or slack in this repository, never for pull requests or forks.
+    if: >-
+      github.event_name == 'push'
+      && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/slack')
+      && github.repository == 'sun-asterisk-research/chatwork-forwarder'
     runs-on: ubuntu-latest
     concurrency:
       group: build-${{ github.ref }}
@@ -102,11 +105,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # vars.REGISTRY_URL includes a scheme (https://host); docker login and image names need the bare host.
+      - name: Resolve registry host
+        id: registry
+        env:
+          REGISTRY_URL: ${{ vars.REGISTRY_URL }}
+        run: |
+          host="${REGISTRY_URL#*://}"
+          host="${host%%/*}"
+          if [ -z "$host" ]; then
+            echo "::error::Repository variable REGISTRY_URL is not set"
+            exit 1
+          fi
+          echo "host=$host" >> "$GITHUB_OUTPUT"
+
       - uses: docker/login-action@v4
         with:
-          registry: harbor.sun-asterisk.vn
-          username: ${{ secrets.HARBOR_USERNAME }}
-          password: ${{ secrets.HARBOR_PASSWORD }}
+          registry: ${{ steps.registry.outputs.host }}
+          username: ${{ secrets.REGISTRY_USERNAME }}
+          password: ${{ secrets.REGISTRY_PASSWORD }}
 
       - name: Build and push
+        env:
+          REGISTRY_PATH: ${{ steps.registry.outputs.host }}/rnd-internal/slack-forwarder
         run: make pull all release
