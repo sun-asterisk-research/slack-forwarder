@@ -35,12 +35,10 @@ class ClearPayloadData extends Command
     {
         $days = $this->positiveIntegerOption('days');
         $batch = $this->positiveIntegerOption('batch');
-        if ($days === null || $batch === null) {
+        $webhookIds = $this->webhookIdsOption();
+        if ($days === null || $batch === null || $webhookIds === null) {
             return 1;
         }
-
-        $webhookIdsOpt = $this->option('webhookIds');
-        $webhookIds = $webhookIdsOpt ? explode(',', $webhookIdsOpt) : [];
 
         $cutoff = now()->subDays($days);
         $this->info("Deleting payload histories created before {$cutoff->toDateTimeString()}");
@@ -89,6 +87,33 @@ class ClearPayloadData extends Command
         } while (count($ids) === $batch);
 
         return [$payloads, $messages];
+    }
+
+    /**
+     * Webhook ids from a comma-separated list. Blank entries are ignored; every other entry must be
+     * a positive integer, and a given list must name at least one id, so a bad value can never
+     * widen the run to every webhook. Without the option every webhook is included.
+     *
+     * @return array|null null after reporting an invalid value
+     */
+    protected function webhookIdsOption()
+    {
+        $value = $this->option('webhookIds');
+        if ($value === null) {
+            return [];
+        }
+
+        $entries = array_values(array_filter(array_map('trim', explode(',', $value)), 'strlen'));
+
+        foreach (empty($entries) ? [''] : $entries as $entry) {
+            if (!ctype_digit($entry) || (int) $entry < 1) {
+                $this->error("--webhookIds must list positive integers, got '{$value}'.");
+
+                return null;
+            }
+        }
+
+        return array_map('intval', $entries);
     }
 
     /**

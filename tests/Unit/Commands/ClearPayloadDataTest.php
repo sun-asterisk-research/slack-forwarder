@@ -67,4 +67,45 @@ class ClearPayloadDataTest extends TestCase
         $this->artisan('cw:clear-payload-history-data', ['--days' => '0'])->assertExitCode(1);
         $this->artisan('cw:clear-payload-history-data', ['--days' => 'abc'])->assertExitCode(1);
     }
+
+    public function test_webhook_ids_are_trimmed_and_blank_entries_ignored()
+    {
+        $first = factory(Webhook::class)->create();
+        $second = factory(Webhook::class)->create();
+        $other = factory(Webhook::class)->create();
+        $this->payloadWithMessages($first->id, 100);
+        $this->payloadWithMessages($second->id, 100);
+        $kept = $this->payloadWithMessages($other->id, 100);
+
+        $this->artisan('cw:clear-payload-history-data', ['--webhookIds' => " {$first->id} , ,{$second->id}, "])
+            ->assertExitCode(0);
+
+        $this->assertEquals([$kept->id], PayloadHistory::withTrashed()->pluck('id')->all());
+    }
+
+    /**
+     * @dataProvider invalidWebhookIds
+     */
+    public function test_rejects_invalid_webhook_ids_and_deletes_nothing($webhookIds)
+    {
+        $webhook = factory(Webhook::class)->create();
+        $this->payloadWithMessages($webhook->id, 100);
+
+        $this->artisan('cw:clear-payload-history-data', ['--webhookIds' => $webhookIds])->assertExitCode(1);
+
+        $this->assertEquals(1, PayloadHistory::withTrashed()->count());
+        $this->assertEquals(2, MessageHistory::withTrashed()->count());
+    }
+
+    public function invalidWebhookIds()
+    {
+        return [
+            'zero' => ['0'],
+            'not a number' => ['abc'],
+            'one bad entry' => ['1,x'],
+            'negative' => ['-1'],
+            'only separators' => [','],
+            'blank' => [' '],
+        ];
+    }
 }
