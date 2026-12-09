@@ -1,0 +1,90 @@
+name: CI
+
+on:
+  push:
+    branches: [slack]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: PHPUnit on PostgreSQL
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: forwarder
+          POSTGRES_PASSWORD: forwarder
+          POSTGRES_DB: forwarder_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U forwarder"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DB_CONNECTION: pgsql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 5432
+      DB_DATABASE: forwarder_test
+      DB_USERNAME: forwarder
+      DB_PASSWORD: forwarder
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "7.3"
+          extensions: pdo_pgsql, gd, zip, bcmath
+          tools: composer:2.2
+          coverage: none
+
+      - name: Install PHP dependencies
+        run: composer install --no-interaction --no-progress
+
+      # Feature tests render views that read public/mix-manifest.json.
+      - name: Build frontend assets
+        run: >-
+          docker run --rm -u "$(id -u):$(id -g)" -e npm_config_cache=/tmp/npm
+          -v "$PWD":/app -w /app node:12-alpine
+          sh -c 'npm ci --no-audit --no-fund && npm run dev'
+
+      - name: Generate application key
+        run: echo "APP_KEY=base64:$(head -c32 /dev/urandom | base64)" >> "$GITHUB_ENV"
+
+      - name: Migrate
+        run: php artisan migrate --force
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit
+
+  build:
+    name: Build and push images
+    needs: test
+    # Publishes images: only for pushes to slack in this repository, never for pull requests or forks.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/slack' && github.repository == 'sun-asterisk-research/chatwork-forwarder'
+    runs-on: ubuntu-latest
+    concurrency:
+      group: build-${{ github.ref }}
+      cancel-in-progress: false
+    env:
+      APP_URL: https://slack-forwarder.sun-asterisk.vn
+      # Every image is tagged with the commit SHA only. `latest` is never pushed: the old
+      # cluster's pod runs `latest` with IfNotPresent and would pick up a new image on reschedule.
+      TAG: ${{ github.sha }}
+      UNIQUE_TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/login-action@v4
+        with:
+          registry: harbor.sun-asterisk.vn
+          username: ${{ secrets.HARBOR_USERNAME }}
+          password: ${{ secrets.HARBOR_PASSWORD }}
+
+      - name: Build and push
+        run: make pull all release
