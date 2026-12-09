@@ -5,6 +5,7 @@ namespace Tests\Unit\Models;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class UserTest extends TestCase
@@ -90,5 +91,39 @@ class UserTest extends TestCase
         $result = User::search(['name' => 'nguyen van', 'email' => 'an.nguyen@example'], 10);
 
         $this->assertEquals([$user->id], $result->pluck('id')->all());
+    }
+
+    public function test_search_ignores_accents_and_case()
+    {
+        $nguyen = factory(User::class)->create(['name' => 'Nguyễn Văn An', 'email' => 'an@example.com']);
+        $dang = factory(User::class)->create(['name' => 'ĐẶNG THỊ BÌNH', 'email' => 'binh@example.com']);
+        factory(User::class)->create(['name' => 'Someone Else', 'email' => 'other@example.com']);
+
+        $search = function ($name) {
+            return User::search(['name' => $name, 'email' => ''], 10)->pluck('id')->all();
+        };
+
+        $this->assertEquals([$nguyen->id], $search('nguyen van'));
+        $this->assertEquals([$nguyen->id], $search('NGUYỄN VĂN'));
+        $this->assertEquals([$nguyen->id], $search('nguyễn'));
+        $this->assertEquals([$dang->id], $search('đặng thị'));
+        $this->assertEquals([$dang->id], $search('Bình'));
+    }
+
+    public function test_search_folds_d_with_stroke_on_postgresql()
+    {
+        if (DB::connection()->getDriverName() !== 'pgsql') {
+            $this->markTestSkipped('utf8mb4_unicode_ci on MySQL/MariaDB does not fold Đ to D.');
+        }
+
+        $dang = factory(User::class)->create(['name' => 'ĐẶNG THỊ BÌNH', 'email' => 'binh@example.com']);
+        $dao = factory(User::class)->create(['name' => 'đào văn cường', 'email' => 'cuong@example.com']);
+
+        $search = function ($name) {
+            return User::search(['name' => $name, 'email' => ''], 10)->pluck('id')->all();
+        };
+
+        $this->assertEquals([$dang->id], $search('dang thi binh'));
+        $this->assertEquals([$dao->id], $search('DAO VAN CUONG'));
     }
 }

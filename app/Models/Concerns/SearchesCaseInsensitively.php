@@ -5,17 +5,23 @@ namespace App\Models\Concerns;
 trait SearchesCaseInsensitively
 {
     /**
-     * Filter rows whose $column contains $value, ignoring case.
+     * Filter rows whose $column contains $value, ignoring case and accents.
      *
-     * PostgreSQL's LIKE is case-sensitive, unlike MySQL/MariaDB's default collations;
-     * comparing LOWER() of both sides gives the same result on both.
+     * MySQL/MariaDB's utf8mb4_unicode_ci collation already ignores accents ("nguyen" finds
+     * "Nguyễn"), so LOWER() on both sides is enough there. PostgreSQL's LIKE compares exactly,
+     * so both sides go through unaccent() (installed by a migration) and then lower(), which
+     * also folds "Đ" to "d".
      */
     public function scopeMatching($query, $column, $value)
     {
-        return $query->whereRaw(
-            'LOWER(' . $query->getQuery()->getGrammar()->wrap($column) . ') LIKE ?',
-            ['%' . mb_strtolower((string) $value) . '%']
-        );
+        $wrapped = $query->getQuery()->getGrammar()->wrap($column);
+        $pattern = '%' . mb_strtolower((string) $value) . '%';
+
+        if ($query->getConnection()->getDriverName() === 'pgsql') {
+            return $query->whereRaw("lower(unaccent($wrapped)) LIKE lower(unaccent(?))", [$pattern]);
+        }
+
+        return $query->whereRaw("LOWER($wrapped) LIKE ?", [$pattern]);
     }
 
     /**
