@@ -87,11 +87,11 @@ jobs:
     name: Build and push images
     # Waits for every database in the test matrix.
     needs: test
-    # Publishes images: only for pushes to main in this repository, never for pull requests or forks.
+    # Publishes images: only for pushes to main, never for pull requests or forks.
     if: >-
       github.event_name == 'push'
       && github.ref == 'refs/heads/main'
-      && github.repository == 'sun-asterisk-research/chatwork-forwarder'
+      && !github.event.repository.fork
     runs-on: ubuntu-latest
     concurrency:
       group: build-${{ github.ref }}
