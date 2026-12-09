@@ -10,26 +10,47 @@ permissions:
 
 jobs:
   test:
-    name: PHPUnit on PostgreSQL
+    name: PHPUnit on ${{ matrix.database }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Production target.
+          - database: PostgreSQL 17
+            image: postgres:17-alpine
+            connection: pgsql
+            port: 5432
+            health: pg_isready -U forwarder
+          # Rollback target: the old cluster's MariaDB.
+          - database: MariaDB 10.5
+            image: mariadb:10.5
+            connection: mysql
+            port: 3306
+            health: mysqladmin ping -h 127.0.0.1 --silent
     services:
-      postgres:
-        image: postgres:17-alpine
+      db:
+        image: ${{ matrix.image }}
+        # Each image reads only its own variables.
         env:
           POSTGRES_USER: forwarder
           POSTGRES_PASSWORD: forwarder
           POSTGRES_DB: forwarder_test
+          MARIADB_USER: forwarder
+          MARIADB_PASSWORD: forwarder
+          MARIADB_DATABASE: forwarder_test
+          MARIADB_RANDOM_ROOT_PASSWORD: "1"
         ports:
-          - 5432:5432
+          - ${{ matrix.port }}:${{ matrix.port }}
         options: >-
-          --health-cmd "pg_isready -U forwarder"
+          --health-cmd "${{ matrix.health }}"
           --health-interval 5s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 20
     env:
-      DB_CONNECTION: pgsql
+      DB_CONNECTION: ${{ matrix.connection }}
       DB_HOST: 127.0.0.1
-      DB_PORT: 5432
+      DB_PORT: ${{ matrix.port }}
       DB_DATABASE: forwarder_test
       DB_USERNAME: forwarder
       DB_PASSWORD: forwarder
@@ -39,7 +60,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: "7.3"
-          extensions: pdo_pgsql, gd, zip, bcmath
+          extensions: pdo_pgsql, pdo_mysql, gd, zip, bcmath
           tools: composer:2.2
           coverage: none
 
@@ -64,6 +85,7 @@ jobs:
 
   build:
     name: Build and push images
+    # Waits for every database in the test matrix.
     needs: test
     # Publishes images: only for pushes to slack in this repository, never for pull requests or forks.
     if: github.event_name == 'push' && github.ref == 'refs/heads/slack' && github.repository == 'sun-asterisk-research/chatwork-forwarder'
