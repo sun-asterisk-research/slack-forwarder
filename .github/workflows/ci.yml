@@ -98,12 +98,14 @@ jobs:
       cancel-in-progress: false
     env:
       APP_URL: https://slack-forwarder.sun-asterisk.vn
-      # Every image is tagged with the commit SHA only. `latest` is never pushed: the old
-      # cluster's pod runs `latest` with IfNotPresent and would pick up a new image on reschedule.
-      TAG: ${{ github.sha }}
-      UNIQUE_TAG: ${{ github.sha }}
     steps:
       - uses: actions/checkout@v7
+
+      # Every image gets one tag, main-<commit SHA>-<commit time in Unix seconds>: the time lets
+      # Flux image automation pick the newest build. `latest` is never pushed: the old cluster's
+      # pod runs `latest` with IfNotPresent and would pick up a new image on reschedule.
+      - name: Compute the image tag
+        run: echo "TAG=main-${GITHUB_SHA}-$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
 
       # vars.REGISTRY_URL includes a scheme (https://host); docker login and image names need the bare host.
       - name: Resolve registry host
